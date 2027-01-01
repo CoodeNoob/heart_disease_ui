@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>{% block title %}CardioSense · Dashboard{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="{{ url_for('home') }}">
+        <span>M<span class="brand-light">L</span><small>HEART DISEASE ANALYSIS</small></span>
+      </a>
+      <div class="nav-caption">WORKSPACE</div>
+      <nav class="main-nav">
+        {% from 'components.html' import nav_link %}
+        {{ nav_link('Overview', url_for('home'), 'fa-solid fa-chart-line', request.endpoint == 'home') }}
+        {{ nav_link('Fuzzy', url_for('fuzzy'), 'fa-solid fa-greater-than-equal', request.endpoint == 'fuzzy') }}
+        {{ nav_link('Random Forest', url_for('home'), 'fa-solid fa-bezier-curve') }}
+      </nav>
+    </aside>
+
+    <main class="main-content">
+      <div class="page-content">{% block content %}{% endblock %}</div>
+    </main>
+  </div>
+</body>
+</html>

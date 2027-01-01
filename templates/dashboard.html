@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+{% from 'components.html' import metric_card, chart_panel, data_quality_panel %}
+
+{% block title %}Overview · CardioSense{% endblock %}
+
+{% block content %}
+  <section class="page-heading">
+    <div><h1>Overview</h1></div>
+  </section>
+  <section class="metrics-section" aria-label="Project metrics">
+    <div class="metrics-controls">
+      <button class="slider-button" type="button" data-slider-direction="-1" aria-label="Show previous cards">
+        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+      </button>
+      <button class="slider-button" type="button" data-slider-direction="1" aria-label="Show next cards">
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="metrics-slider" id="metrics-slider" tabindex="0" aria-label="Project metric cards">
+      <div class="metrics-track">
+        {% for metric in metrics %}
+          {{ metric_card(metric) }}
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="charts-grid" aria-label="Dataset quality and class distribution">
+    {{ data_quality_panel(quality) }}
+    {{ chart_panel('Class distribution', 'Records grouped by target class', 'class-distribution-chart', 'fa-solid fa-chart-pie') }}
+  </section>
+  <section class="model-comparison-section" aria-label="Model metric comparison">
+    {{ chart_panel('Model performance comparison', 'Accuracy, precision, recall, and F1 score', 'model-comparison-chart', 'fa-solid fa-chart-column') }}
+  </section>
+  <script>
+    const metricsSlider = document.getElementById('metrics-slider');
+    const sliderButtons = document.querySelectorAll('[data-slider-direction]');
+    function updateSliderButtons() {
+      if (!metricsSlider) return;
+      const maxScroll = metricsSlider.scrollWidth - metricsSlider.clientWidth;
+      sliderButtons.forEach((button) => {
+        const direction = Number(button.dataset.sliderDirection);
+        button.disabled = direction < 0
+          ? metricsSlider.scrollLeft <= 1
+          : metricsSlider.scrollLeft >= maxScroll - 1;
+      });
+    }
+    sliderButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        const direction = Number(button.dataset.sliderDirection);
+        metricsSlider.scrollBy({ left: direction * metricsSlider.clientWidth, behavior: 'smooth' });
+      });
+    });
+    metricsSlider?.addEventListener('scroll', updateSliderButtons, { passive: true });
+    window.addEventListener('resize', updateSliderButtons);
+    updateSliderButtons();
+
+    const classDistribution = {{ class_distribution | tojson }};
+    const classChartElement = document.getElementById('class-distribution-chart');
+    if (classChartElement && typeof echarts !== 'undefined') {
+      const classChart = echarts.init(classChartElement);
+      const hasClassData = classDistribution.length > 0;
+      classChart.setOption({
+        animation: false,
+        color: ['#171717', '#a3a3a3', '#525252', '#d4d4d4'],
+        tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+        legend: {
+          bottom: 4,
+          left: 'center',
+          textStyle: { color: '#737373', fontSize: 11 }
+        },
+        series: [{
+          name: 'Target class',
+          type: 'pie',
+          radius: ['43%', '69%'],
+          center: ['50%', '45%'],
+          avoidLabelOverlap: true,
+          itemStyle: { borderColor: '#ffffff', borderWidth: 3 },
+          label: {
+            show: hasClassData,
+            color: '#525252',
+            formatter: '{b}\n{d}%'
+          },
+          data: classDistribution
+        }],
+        graphic: hasClassData ? [] : [{
+          type: 'text', left: 'center', top: 'middle',
+          style: { text: 'No target class data', fill: '#737373', font: '13px system-ui, sans-serif' }
+        }]
+      });
+      window.addEventListener('resize', () => classChart.resize());
+    }
+
+    const modelComparison = {{ model_comparison | tojson }};
+    const comparisonElement = document.getElementById('model-comparison-chart');
+    if (comparisonElement && typeof echarts !== 'undefined') {
+      const comparisonChart = echarts.init(comparisonElement);
+      if (modelComparison) {
+        comparisonChart.setOption({
+          animation: false,
+          color: ['#171717', '#a3a3a3'],
+          tooltip: {
+            trigger: 'axis',
+            axisPointer: { type: 'shadow' },
+            valueFormatter: (value) => `${Number(value).toFixed(2)}%`
+          },
+          legend: {
+            top: 4,
+            textStyle: { color: '#737373', fontSize: 11 }
+          },
+          grid: { left: 48, right: 20, top: 42, bottom: 35 },
+          xAxis: {
+            type: 'category',
+            data: modelComparison.categories,
+            axisTick: { show: false },
+            axisLine: { lineStyle: { color: '#d4d4d4' } },
+            axisLabel: { color: '#737373', fontSize: 11 }
+          },
+          yAxis: {
+            type: 'value',
+            min: 0,
+            max: 100,
+            interval: 20,
+            axisLabel: { color: '#737373', formatter: '{value}%' },
+            axisLine: { show: false },
+            axisTick: { show: false },
+            splitLine: { lineStyle: { color: '#e5e5e5' } }
+          },
+          series: [
+            {
+              name: 'Random Forest',
+              type: 'bar',
+              barMaxWidth: 30,
+              data: modelComparison.random_forest,
+              itemStyle: { borderRadius: [4, 4, 0, 0] }
+            },
+            {
+              name: 'Fuzzy',
+              type: 'bar',
+              barMaxWidth: 30,
+              data: modelComparison.fuzzy,
+              itemStyle: { borderRadius: [4, 4, 0, 0] }
+            }
+          ]
+        });
+      } else {
+        comparisonChart.setOption({
+          graphic: [{
+            type: 'text', left: 'center', top: 'middle',
+            style: { text: 'Model metric files are not available', fill: '#737373', font: '13px system-ui, sans-serif' }
+          }]
+        });
+      }
+      window.addEventListener('resize', () => comparisonChart.resize());
+    }
+  </script>
+
+{% endblock %}

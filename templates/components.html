@@ -1,0 +1,37 @@
+{% macro nav_link(label, href, icon, active=false) -%}
+<a class="nav-link{% if active %} is-active{% endif %}" href="{{ href }}"{% if active %} aria-current="page"{% endif %}>
+  <span class="nav-icon" aria-hidden="true"><i class="{{ icon }}"></i></span><span>{{ label }}</span>
+</a>
+{%- endmacro %}
+
+{% macro metric_card(metric) -%}
+<article class="metric-card">
+  <div class="metric-top"><span class="metric-icon {{ metric.tone }}" aria-hidden="true"><i class="{{ metric.icon }}"></i></span><span class="metric-label">{{ metric.label }}</span></div>
+  <p class="metric-value">{{ metric.value }}</p>
+  <p class="metric-note">{{ metric.note }}</p>
+</article>
+{%- endmacro %}
+
+{% macro chart_panel(title, subtitle, chart_id, icon) -%}
+<article class="chart-card">
+  <header class="chart-card-header">
+    <div><h2>{{ title }}</h2><p>{{ subtitle }}</p></div>
+    <span class="chart-card-icon" aria-hidden="true"><i class="{{ icon }}"></i></span>
+  </header>
+  <div id="{{ chart_id }}" class="chart-canvas" role="img" aria-label="{{ title }} chart"></div>
+</article>
+{%- endmacro %}
+
+{% macro data_quality_panel(items) -%}
+<article class="chart-card quality-card">
+  <header class="chart-card-header">
+    <div><h2>Data quality</h2><p>Record counts and completeness</p></div>
+    <span class="chart-card-icon" aria-hidden="true"><i class="fa-solid fa-list-check"></i></span>
+  </header>
+  <ul class="quality-list">
+    {% for item in items %}
+      <li class="quality-row"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></li>
+    {% endfor %}
+  </ul>
+</article>
+{%- endmacro %}

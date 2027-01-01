@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% from 'components.html' import metric_card, chart_panel %}
+
+{% block title %}Fuzzy · Heart Disease Analysis{% endblock %}
+
+{% block content %}
+  <section class="page-heading">
+    <div>
+      <p class="eyebrow">MODEL DETAILS</p>
+      <h1>Fuzzy classifier</h1>
+      <p class="intro">Held out test performance, learned rules, and evaluation details.</p>
+    </div>
+  </section>
+
+  {% if fuzzy_metrics %}
+    <section class="metrics-section" aria-label="Fuzzy model summary">
+      <div class="metrics-track">
+        {% set cards = [
+          {'label': 'Accuracy', 'value': '%.1f%%'|format(fuzzy_metrics.accuracy * 100), 'note': 'Held out test set', 'tone': 'indigo', 'icon': 'fa-solid fa-bullseye'},
+          {'label': 'Total features used', 'value': fuzzy_metrics.total_features_used, 'note': 'Input variables', 'tone': 'teal', 'icon': 'fa-solid fa-list-check'},
+          {'label': 'Fuzzy rules', 'value': '{:,}'.format(fuzzy_metrics.total_fuzzy_rules) if fuzzy_metrics.total_fuzzy_rules is not none else 'Run notebook', 'note': 'Learned from training data', 'tone': 'amber', 'icon': 'fa-solid fa-diagram-project'},
+          {'label': 'Inference', 'value': fuzzy_metrics.inference_name, 'note': 'Rule aggregation method', 'tone': 'indigo', 'icon': 'fa-solid fa-gears'}
+        ] %}
+        {% for metric in cards %}{{ metric_card(metric) }}{% endfor %}
+      </div>
+    </section>
+
+    <section class="fuzzy-pipeline-card" aria-labelledby="fuzzy-pipeline-title">
+      <h2 id="fuzzy-pipeline-title">Fuzzy inference pipeline</h2>
+      <ol class="fuzzy-pipeline" aria-label="Input, fuzzify, rules, aggregate, output">
+        <li>Input</li>
+        <li>Fuzzify</li>
+        <li>Rules</li>
+        <li>Aggregate</li>
+        <li>Output</li>
+      </ol>
+    </section>
+
+    <section class="fuzzy-analysis-grid" aria-label="Fuzzy model evaluation">
+      {{ chart_panel('Evaluation metrics', 'Scores on the held out test set', 'fuzzy-metrics-chart', 'fa-solid fa-chart-column') }}
+      <section class="chart-card" aria-labelledby="fuzzy-evaluation-title">
+        <header class="chart-card-header">
+          <div><h2 id="fuzzy-evaluation-title">Evaluation details</h2><p>Additional model and test split information</p></div>
+          <span class="chart-card-icon" aria-hidden="true"><i class="fa-solid fa-clipboard-check"></i></span>
+        </header>
+        <ul class="quality-list">
+          <li class="quality-row"><span>Precision</span><strong>{{ '%.1f%%'|format(fuzzy_metrics.precision * 100) }}</strong></li>
+          <li class="quality-row"><span>Recall</span><strong>{{ '%.1f%%'|format(fuzzy_metrics.recall * 100) }}</strong></li>
+          <li class="quality-row"><span>F1 score</span><strong>{{ '%.1f%%'|format(fuzzy_metrics.f1_score * 100) }}</strong></li>
+          {% if fuzzy_metrics.evaluation %}
+            <li class="quality-row"><span>Balanced accuracy</span><strong>{{ '%.1f%%'|format(fuzzy_metrics.evaluation.balanced_accuracy * 100) }}</strong></li>
+            <!-- <li class="quality-row"><span>Majority class baseline accuracy</span><strong>{{ '%.1f%%'|format(fuzzy_metrics.evaluation.baseline_accuracy * 100) }}</strong></li> -->
+            <li class="quality-row"><span>Decision threshold</span><strong>{{ '%.3f'|format(fuzzy_metrics.evaluation.decision_threshold) }}</strong></li>
+            <li class="quality-row"><span>Training / test samples</span><strong>{{ fuzzy_metrics.evaluation.train_samples }} / {{ fuzzy_metrics.evaluation.test_samples }}</strong></li>
+          {% endif %}
+          <!-- <li class="quality-row fuzzy-features-row"><span>Features</span><strong>{{ fuzzy_metrics.features_used|join(', ') }}</strong></li> -->
+        </ul>
+      </section>
+    </section>
+
+    {% if fuzzy_metrics.evaluation and fuzzy_metrics.evaluation.confusion_matrix %}
+      <section class="chart-card fuzzy-confusion-section" aria-labelledby="fuzzy-confusion-title">
+        <header class="chart-card-header">
+          <div><h2 id="fuzzy-confusion-title">Confusion matrix</h2><p>Actual and predicted target classes</p></div>
+          <span class="chart-card-icon" aria-hidden="true"><i class="fa-solid fa-table-cells"></i></span>
+        </header>
+        <div class="confusion-table-wrap">
+          <table class="confusion-table">
+            <thead>
+              <tr>
+                <th scope="col" class="confusion-corner">Actual ↓</th>
+                {% for label in fuzzy_metrics.evaluation.class_labels %}<th scope="col">{{ label }}</th>{% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in fuzzy_metrics.evaluation.confusion_matrix %}
+                {% set actual_index = loop.index0 %}
+                <tr>
+                  <th scope="row" class="to-right">{{ fuzzy_metrics.evaluation.class_labels[loop.index0] }}</th>
+                  {% for count in row %}
+                    {% set predicted_index = loop.index0 %}
+                    <td class="{{ 'is-correct' if actual_index == predicted_index else 'is-error' }}">
+                      <strong>{{ count }}</strong>
+                      <span>{{ 'Correct' if actual_index == predicted_index else 'Incorrect' }}</span>
+                    </td>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% else %}
+      <section class="chart-card fuzzy-confusion-section" aria-labelledby="fuzzy-confusion-title">
+        <header class="chart-card-header">
+          <div><h2 id="fuzzy-confusion-title">Confusion matrix</h2><p>Actual and predicted target classes</p></div>
+          <span class="chart-card-icon" aria-hidden="true"><i class="fa-solid fa-table-cells"></i></span>
+        </header>
+        <p class="confusion-empty-state">Run the fuzzy notebook to generate the confusion matrix counts.</p>
+      </section>
+    {% endif %}
+    <script>
+      const fuzzyData = {{ fuzzy_metrics | tojson }};
+      const metricElement = document.getElementById('fuzzy-metrics-chart');
+      if (metricElement && typeof echarts !== 'undefined') {
+        const metricChart = echarts.init(metricElement);
+        metricChart.setOption({
+          animation: false,
+          grid: { left: 48, right: 18, top: 20, bottom: 40 },
+          tooltip: { trigger: 'axis', valueFormatter: value => `${Number(value).toFixed(1)}%` },
+          xAxis: { type: 'category', data: fuzzyData.chart.categories, axisLabel: { color: '#737373', fontSize: 10, interval: 0, rotate: 12 }, axisLine: { lineStyle: { color: '#d4d4d4' } }, axisTick: { show: false } },
+          yAxis: { type: 'value', min: 0, max: 100, axisLabel: { color: '#737373', formatter: '{value}%' }, splitLine: { lineStyle: { color: '#e5e5e5' } } },
+          series: [{ type: 'bar', barMaxWidth: 42, data: fuzzyData.chart.values.map(value => Number((value * 100).toFixed(2))), itemStyle: { color: '#171717', borderRadius: [5, 5, 0, 0] }, label: { show: true, position: 'top', formatter: '{c}%', color: '#525252', fontSize: 10 } }]
+        });
+        window.addEventListener('resize', () => metricChart.resize());
+      }
+    </script>
+  {% else %}
+    <article class="chart-card"><h2>Fuzzy metrics are not available</h2><p class="intro">Run the fuzzy notebook to write the evaluation data to metrics/fuzzy_metrics.json.</p></article>
+  {% endif %}
+{% endblock %}
